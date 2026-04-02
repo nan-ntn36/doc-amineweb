@@ -1,0 +1,306 @@
+# Ngày 7  ETrang Chủ & Movie Components · Giải Thích Code
+
+> Chia **6 features**: UI Components, Movie Components, Movie Hooks, Hero Banner, Genre Cards, Trang Chủ.
+
+---
+
+## Feature A: UI Components
+
+### `Skeleton.jsx`  ELoading placeholder
+
+Dùng CSS class `.skeleton` (đã có từ `index.css`). 2 variants:
+- `<Skeleton width height />`  Ethanh placeholder tùy chỉnh
+- `<SkeletonCard />`  Eplaceholder cho MovieCard (poster 2:3 + 2 dòng text)
+
+### `Pagination.jsx`  EPhân trang
+
+```mermaid
+graph LR
+    A["‹"] --> B[1] --> C[...] --> D[5] --> E["6 (active)"] --> F[7] --> G[...] --> H[100] --> I["›"]
+```
+
+Logic: hiển thềEtrang 1, ..., current ± 2, ..., last. Truyền `onPageChange(pageNum)`.
+
+### `SearchBar.jsx`  EÁEtìm kiếm
+
+Form submit ↁE`navigate('/tim-kiem?keyword=...')`. Max 100 ký tự.
+
+---
+
+## Feature B: Movie Components
+
+### `MovieCard.jsx`  ECard hiển thềE1 phim
+
+```
+┌─────────────────━E━E [HD] [Vietsub]  ━EↁEbadges
+━E                 ━E━E  poster image   ━EↁEaspect-ratio 2:3
+━E                 ━E━E ▶ (hover)       ━EↁEplay overlay
+━E                 ━E━E [Tập 12]        ━EↁEepisode tag
+├──────────────────┤
+━ETitle            ━EↁEmin-height 2 dòng (fix lệch card)
+━E2025 · Hành Động ━EↁEmeta
+└──────────────────━E```
+
+**Hover effects**: poster zoom 1.08x, play button appear, card lift -4px + accent border + glow shadow.
+
+**Fix ảnh CDN**: Thêm `referrerPolicy="no-referrer"` vào `<img>` đềEbypass hotlink protection từ `phimapi.com`.
+
+**Fix chiều cao card**: Title dùng `min-height: 2.6em` đềEluôn giữ chềEcho 2 dòng  Etất cả card cùng chiều cao dù title dài ngắn khác nhau.
+
+### `MovieGrid.jsx`  EGrid responsive
+
+| Screen | Columns |
+|:---|:---|
+| > 1280px | 5 cols |
+| > 1024px | 4 cols |
+| > 768px | 3 cols |
+| ≤ 768px | 2 cols |
+
+Prop `loading=true` ↁErender `SkeletonCard` ÁE(columns ÁE2).
+
+### `MovieCarousel.jsx`  EHorizontal scroll slider
+
+```
+ 🔥 Phim Mới Cập Nhật  Xem toàn bềE>           [‹] [›]
+┌─────━E┌─────━E┌─────━E┌─────━E┌─────━E│card ━E│card ━E│card ━E│card ━E│card ━E└─────━E└─────━E└─────━E└─────━E└─────━E←── scroll-snap-type: x mandatory ──ↁE```
+
+CSS scroll-snap, navigation arrows scroll 70% container width.
+
+**Props**:
+
+| Prop | Type | Mô tả |
+|:---|:---|:---|
+| `title` | string | Tiêu đềEsection |
+| `icon` | string | Emoji icon trước title (🔥, 📺, 🎬, 🎨, 💥) |
+| `movies` | array | Mảng movie objects |
+| `loading` | bool | Hiển thềEskeleton khi loading |
+| `viewAllLink` | string | URL cho link "Xem toàn bềE>" bên cạnh title |
+
+### `ErrorFallback.jsx`  EError + nút Thử lại
+
+Hiển thềE⚠�E�E+ message + button "Thử lại" (`onRetry` callback).
+
+---
+
+## Feature C: Movie Hooks (`useMovies.js`)
+
+TanStack Query wrappers  Emỗi hook tương ứng 1 API endpoint:
+
+| Hook | API Endpoint | staleTime |
+|:---|:---|:---|
+| `useNewMovies(page)` | `/movies/new` | 5 min |
+| `useMoviesByList(slug, page)` | `/movies/list/{slug}` | 15 min |
+| `useMovieDetail(slug)` | `/movies/detail/{slug}` | 30 min |
+| `useMoviesByGenre(slug, page)` | `/movies/genre/{slug}` | 15 min |
+| `useMoviesByCountry(slug, page)` | `/movies/country/{slug}` | 15 min |
+| `useSearchMovies(keyword, page)` | `/movies/search` | 3 min |
+
+Tất cả dùng `placeholderData: (prev) => prev` đềEgiữ data cũ khi chuyển trang ↁEkhông flicker.
+
+### Luồng Data
+
+```mermaid
+sequenceDiagram
+    participant Page as HomePage
+    participant Hook as useNewMovies
+    participant RQ as TanStack Query
+    participant API as movieApi
+    participant Axios as axiosConfig
+    participant Server as Backend
+
+    Page->>Hook: useNewMovies(1)
+    Hook->>RQ: useQuery({ queryKey, queryFn })
+    RQ->>API: movieApi.getNew(1)
+    API->>Axios: api.get('/movies/new', {page:1})
+    Axios->>Server: GET /api/v1/movies/new?page=1
+    Server-->>Axios: { success, data }
+    Axios-->>API: response
+    API-->>RQ: r.data.data ↁE{ items, pagination }
+    RQ-->>Hook: { data, isLoading, isError }
+    Hook-->>Page: { data, isLoading, isError }
+```
+
+---
+
+## Feature D: Hero Banner (`HeroBanner.jsx`)
+
+Full-screen hero carousel, tham khảo rophim.best/phimmoi/.
+
+### Layout
+
+```
+┌──────────────────────────────────────────────────────━E━E [Header transparent overlay]                        ━E━E                                                     ━E━E                                                     ━E━E ┌── poster image (background, full-bleed) ────────━E━E━E ━E                                                 ━E━E━E ━E ┌─ gradient overlay ─────────────────────────━E ━E━E━E ━E ━E                                           ━E ━E━E━E ━E ━E Title phim                                ━E ━E━E━E ━E ━E Origin Name (accent color)                ━E ━E━E━E ━E ━E [2025] [HD] [Vietsub] [Tập 12]  ↁEbadges ━E ━E━E━E ━E ━E Hành Động · Kinh DềE ↁEgenre links       ━E ━E━E━E ━E ━E Mô tả ngắn (3 dòng max)...               ━E ━E━E━E ━E ━E                                           ━E ━E━E━E ━E ━E [▶ Xem Phim]  [ℹ]   ↁEaction buttons     ━E ━E━E━E ━E └────────────────────────────────────────────━E ━E━E━E ━E                         [thumb][thumb][thumb]... ━E━E━E └──────────────────────────────────────────────────━E━E━E ████████████████░░░░░░░░░░░░▁E ↁEprogress bar       ━E└──────────────────────────────────────────────────────━E```
+
+### Tính năng
+
+| Tính năng | Chi tiết |
+|:---|:---|
+| Auto-rotate | Chuyển slide mỗi 6s, reset khi click |
+| Thumbnail nav | 8 thumbnails góc dưới phải, click chuyển slide |
+| Progress bar | Thanh gradient accent ềEbottom, animate 0ↁE00% |
+| Gradient overlay | 2 lớp: left-to-right (text readable) + bottom-to-top (fade vào page) |
+| Skeleton loading | Khi `loading=true` ↁEhiển thềEskeleton placeholders |
+| Responsive | 80vh ↁE70vh (1024px) ↁE60vh (768px) ↁE55vh (480px) |
+| Image fix | `referrerPolicy="no-referrer"` bypass CDN hotlink |
+
+### Props
+
+```jsx
+<HeroBanner
+  movies={newMovies.data?.items || []}  // lấy 8 phim đầu tiên
+  loading={newMovies.isLoading}
+/>
+```
+
+---
+
+## Feature E: Genre Cards (`GenreCards.jsx`)
+
+Section "Bạn đang quan tâm gì?"  Ehorizontal scroll thềEloại.
+
+### Layout
+
+```
+Bạn đang quan tâm gì?
+┌──────────━E┌──────────━E┌──────────━E┌──────────━E┌──────────━E┌──────────━E━EHành Động━E━EKinh DềE ━E━ETình Cảm ━E━EHoạt Hình━E━EViềE Tưởng━E━E15 chủ đề│
+│Xem chủ đềE│Xem chủ đềE│Xem chủ đềE│Xem chủ đềE│Xem chủ đềE━E         ━E└──────────━E└──────────━E└──────────━E└──────────━E└──────────━E└──────────━E   green        pink        blue       purple      orange      glass
+```
+
+- 5 thềEloại hardcode + 1 card "+N chủ đềE link đến `/the-loai`
+- Mỗi card có gradient background khác nhau (CSS `nth-child`)
+- Click ↁEnavigate `/the-loai/:slug`
+
+---
+
+## Feature F: Trang Chủ (`Home.jsx`)
+
+### Layout (updated)
+
+```
+┌───────── Header (transparent) ─────────━E━E                                       ━E━E ┌──── HeroBanner ─────────────────━E  ━E━E ━E poster bg + title + Xem Phim   ━E  ━E━E ━E thumbnails    progress bar     ━E  ━E━E └─────────────────────────────────━E  ━E━E                                       ━E━E Bạn đang quan tâm gì?                ━EↁEGenreCards
+━E [Hành Động] [Kinh Dị] [Tình Cảm]...  ━E━E                                       ━E━E 🔥 Phim Mới Cập Nhật  Xem toàn bềE>  ━EↁEMovieCarousel
+━E [card] [card] [card] [card] [card]    ━E━E                                       ━E━E 📺 Phim BềE         Xem toàn bềE>     ━EↁEMovieCarousel
+━E [card] [card] [card] [card] [card]    ━E━E                                       ━E━E 🎬 Phim Lẻ          Xem toàn bềE>     ━EↁEMovieCarousel
+━E [card] [card] [card] [card] [card]    ━E━E                                       ━E━E 🎨 Hoạt Hình        Xem toàn bềE>     ━EↁEMovieCarousel
+━E [card] [card] [card] [card] [card]    ━E━E                                       ━E━E 💥 Hành Động        Xem toàn bềE>     ━EↁEMovieCarousel
+━E [card] [card] [card] [card] [card]    ━E━E                                       ━E│──────────── Footer ────────────────────━E```
+
+5 hooks chạy **song song** (TanStack Query tự quản lý):
+
+| Hook | Section | viewAllLink |
+|:---|:---|:---|
+| `useNewMovies(1)` | HeroBanner + Phim Mới | `/phim-moi` |
+| `useMoviesByList('phim-bo', 1)` | Phim BềE| `/danh-sach/phim-bo` |
+| `useMoviesByList('phim-le', 1)` | Phim Lẻ | `/danh-sach/phim-le` |
+| `useMoviesByList('hoat-hinh', 1)` | Hoạt Hình | `/danh-sach/hoat-hinh` |
+| `useMoviesByGenre('hanh-dong', 1)` | Hành Động | `/the-loai/hanh-dong` |
+
+Mỗi section:
+- `isLoading` ↁEskeleton cards
+- `isError` ↁEErrorFallback + "Thử lại"
+- Success ↁEMovieCarousel với data
+
+---
+
+## Feature G: Header Transparent Mode
+
+### Cơ chế
+
+```mermaid
+stateDiagram-v2
+    [*] --> CheckRoute
+    CheckRoute --> Transparent: pathname === "/"
+    CheckRoute --> Solid: pathname !== "/"
+    Transparent --> Solid: scroll > 80px
+    Solid --> Transparent: scroll ≤ 80px && isHome
+```
+
+- `useLocation()` detect homepage ↁEset transparent
+- `useEffect` + scroll listener ↁEchuyển `header--solid` khi scroll > 80px
+- Non-homepage ↁEluôn `header--solid`
+
+### CSS Classes
+
+| Class | Background | Backdrop |
+|:---|:---|:---|
+| `.header--transparent` | `transparent` | none |
+| `.header--solid` | `rgba(10,10,15, 0.85)` | `blur(12px)` |
+
+Nav links, search input cũng thay đổi opacity/background theo state.
+
+---
+
+## Fix: Ảnh CDN Hotlink Protection
+
+**Vấn đềE*: Ảnh poster từ `phimapi.com` bềEchặn khi embed trong site (referrer header = `localhost:3000` ↁEserver từ chối).
+
+**Giải pháp**: Thêm `referrerPolicy="no-referrer"` vào tất cả `<img>`:
+
+```diff
+  <img
+    src={imageUrl}
+    alt={title}
+    loading="lazy"
++   referrerPolicy="no-referrer"
+    onError={(e) => { e.target.src = '/placeholder-poster.svg'; }}
+  />
+```
+
+Áp dụng cho: `MovieCard.jsx`, `HeroBanner.jsx` (background + thumbnails).
+
+---
+
+## Fix: Vite Proxy cho Docker
+
+```diff
+server: {
++  host: true,                              // bind 0.0.0.0
+   proxy: {
+     '/api': {
+-      target: 'http://localhost:5000',       // sai trong Docker
++      target: 'http://anime3d-server:5000', // đúng: container name
+     },
+   },
+}
+```
+
+**Tại sao**: Trong Docker, mỗi service chạy trong container riêng. `localhost` trong container client trềEvềEchính nó, không phải server container. Cần dùng tên service Docker (`anime3d-server`).
+
+---
+
+## File Map
+
+```
+client/src/
+├── components/
+━E  ├── home/
+━E  ━E  ├── HeroBanner.jsx    ↁE[NEW] Hero carousel
+━E  ━E  ├── HeroBanner.css    ↁE[NEW]
+━E  ━E  ├── GenreCards.jsx    ↁE[NEW] Genre category cards
+━E  ━E  └── GenreCards.css    ↁE[NEW]
+━E  ├── movie/
+━E  ━E  ├── MovieCard.jsx     ↁE[MODIFIED] + referrerPolicy, min-height fix
+━E  ━E  ├── MovieCard.css     ↁE[MODIFIED] + min-height 2.6em title
+━E  ━E  ├── MovieCarousel.jsx ↁE[MODIFIED] + viewAllLink, icon props
+━E  ━E  ├── MovieCarousel.css ↁE[MODIFIED] + title-group layout
+━E  ━E  ├── MovieGrid.jsx
+━E  ━E  └── MovieGrid.css
+━E  ├── layout/
+━E  ━E  ├── Header.jsx        ↁE[MODIFIED] + transparent mode
+━E  ━E  ├── Header.css        ↁE[MODIFIED] + solid/transparent states
+━E  ━E  ├── Footer.jsx
+━E  ━E  └── AppLayout.jsx
+━E  ├── ui/
+━E  ━E  ├── Skeleton.jsx
+━E  ━E  ├── Pagination.jsx
+━E  ━E  └── SearchBar.jsx
+━E  └── common/
+━E      └── ErrorFallback.jsx
+├── pages/
+━E  ├── Home.jsx              ↁE[MODIFIED] + HeroBanner, GenreCards, 5 sections
+━E  └── Home.css              ↁE[MODIFIED] simplified
+├── hooks/
+━E  └── useMovies.js
+└── api/
+    └── movieApi.js
+```
